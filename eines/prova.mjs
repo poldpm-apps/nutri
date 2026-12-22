@@ -1604,6 +1604,7 @@ console.log('\nLa foto del plat: llegir no escriu, apuntar ho fa d\'un cop');
   };
   const N = ctx.Nutricio;
   const foto = { imatge: 'QUJD', mime: 'image/jpeg' };
+  ctx.Log = { info() {}, avis() {}, error() {} };
 
   let err = '';
   try { N.llegeixFoto(foto); } catch (e) { err = e.message; }
@@ -1630,6 +1631,25 @@ console.log('\nLa foto del plat: llegir no escriu, apuntar ho fa d\'un cop');
   cal('si el model ja no existeix, en tria un altre (estable) i torna a preguntar',
       preguntes.length === 2 && preguntes[1].model === 'gemini-2.5-flash' &&
       config.model_foto === 'gemini-2.5-flash', JSON.stringify(preguntes.map((p) => p.model)));
+
+  /* EL 503 DEL PRIMER SOPAR: el model va ple i se n'ha de provar un altre. */
+  models.push('gemini-3.5-flash');
+  config.model_foto = 'gemini-3.5-flash';
+  const generaBo = ctx.IA.genera;
+  let plens = ['gemini-3.5-flash'];
+  ctx.IA.genera = (p) => {
+    if (plens.includes(p.model)) { preguntes.push(p); throw new Error('El servei d\'IA no respon ara mateix (codi 503).'); }
+    return generaBo(p);
+  };
+  preguntes.length = 0;
+  cal('si el model va ple, ho llegeix un altre',
+      N.llegeixFoto(foto).model === 'gemini-2.5-flash' && preguntes.length === 2, JSON.stringify(preguntes.map((p) => p.model)));
+  cal('i demà torna a començar pel bo', config.model_foto === 'gemini-3.5-flash', config.model_foto);
+  plens = ['gemini-3.5-flash', 'gemini-2.5-flash'];
+  err = '';
+  try { N.llegeixFoto(foto); } catch (e) { err = e.message; }
+  cal('si van plens tots, ho diu sense codis', /va ple ara mateix/.test(err) && !/503/.test(err), err);
+  ctx.IA.genera = generaBo;
 
   resposta = 'això no és JSON';
   err = '';

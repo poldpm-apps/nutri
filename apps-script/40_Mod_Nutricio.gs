@@ -695,7 +695,13 @@ var Nutricio = (function () {
   function triaModelFoto_(nou) {
     var desat = String(Config.get('model_foto', '') || '').trim();
     if (desat && !nou) return desat;
+    var bons = modelsFoto_();
+    if (bons[0] !== desat) Config.set('model_foto', bons[0]);
+    return bons[0];
+  }
 
+  /** Els models que saben mirar fotos, el més nou primer. */
+  function modelsFoto_() {
     var models = IA.models().map(function (m) { return m.id; });
     var versio = function (id) {
       var m = /gemini-(\d+(?:\.\d+)?)/.exec(id);
@@ -714,8 +720,7 @@ var Nutricio = (function () {
       return versio(b) - versio(a) ||
              (/preview|exp/.test(a) ? 1 : 0) - (/preview|exp/.test(b) ? 1 : 0);
     });
-    if (bons[0] !== desat) Config.set('model_foto', bons[0]);
-    return bons[0];
+    return bons;
   }
 
   var INSTRUCCIONS_FOTO =
@@ -729,6 +734,22 @@ var Nutricio = (function () {
     'a la nota. Contesta NOMÉS amb JSON: {"plat": "descripció de 2 a 5 paraules", "aliments": ' +
     '[{"nom": "...", "grams": número, "kcal": número, "proteina": número}], "nota": "una frase ' +
     'curta sobre el que és més incert, o buit"}';
+
+  function ambUnAltre_(pregunta, model, err) {
+    var altres = modelsFoto_().filter(function (m) { return m !== model; }).slice(0, 2);
+    for (var i = 0; i < altres.length; i++) {
+      var r = null;
+      try { r = pregunta(altres[i]); } catch (e) { /* el següent; si no n'hi ha cap més, es diu el primer error */ }
+      if (!r) continue;
+      Log.avis('nutricio.foto', model + ' no responia: ho ha llegit ' + altres[i]);
+      return r;
+    }
+    if (!err.quota) {
+      throw new Error('El servei que mira les fotos va ple ara mateix. No és cosa teva: ' +
+                      'torna-ho a provar d\'aquí a un minut.');
+    }
+    throw err;
+  }
 
   /** Mira la foto i torna la llista proposada. No escriu res. */
   function llegeixFoto(p) {
@@ -772,11 +793,19 @@ var Nutricio = (function () {
     try {
       r = pregunta(model);
     } catch (err) {
-      // El model desat ja no existeix: se'n tria un altre i es torna a preguntar, un cop.
-      if (!/codi 404|not found|is not supported/i.test(err.message || '')) throw err;
-      var altre = triaModelFoto_(true);
-      if (altre === model) throw err;
-      r = pregunta(altre);
+      var jaNoHiEs = /codi 404|not found|is not supported/i.test(err.message || '');
+      if (jaNoHiEs) {
+        // El model desat ja no existeix: se'n tria un altre i es torna a preguntar, un cop.
+        var altre = triaModelFoto_(true);
+        if (altre === model) throw err;
+        r = pregunta(altre);
+      } else if (err.quota || /no respon ara mateix/.test(err.message || '')) {
+        /* PLE O SENSE QUOTA, PERÒ NOMÉS AQUELL. El primer sopar de debò va
+           topar amb un 503: el model nou anava ple. La capacitat i la quota
+           van model a model, o sigui que es prova amb els dos següents. No es
+           desa: demà el bo torna a ser el primer. */
+        r = ambUnAltre_(pregunta, model, err);
+      } else throw err;
     }
 
     var net = String(r.text || '').replace(/^```(?:json)?\s*|\s*```$/g, '');
