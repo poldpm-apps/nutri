@@ -1,0 +1,3 @@
+# Els salts de línia, sempre els de Linux: el Git de Windows els canviava i
+# les proves, que comparen text, fallaven sense que hi hagués cap error.
+* text=auto eol=lf
