@@ -18,7 +18,7 @@ index.html     la pantalla publicada. LA GENERA `npm run construeix`: no l'editi
 ```
 
 El nucli (`00_` a `65_`) i el frontal (`ui_*.html`) són els de JEFE, copiats.
-Els fitxers propis són `40_Mod_Nutricio.gs` i `vista_nutricio.html`.
+Els fitxers propis són `40_Mod_Nutricio.gs`, `45_Cremades.gs` i `vista_nutricio.html`.
 
 ## Les ordres
 
@@ -65,6 +65,11 @@ Mai al codi ni al repositori.
 | `ID_FULL` | el full de càlcul; la posa `configura()` |
 | `CLAU_ACCES` | la clau de la pantalla; la posa `generaClauAcces()` |
 | `FIREBASE_COMPTE` | els avisos al mòbil |
+| `INTERVALS_CLAU` | els passos, per estimar les cremades; la mateixa que a El cos |
+| `ID_FULL_COS` | l'adreça del full d'El cos, d'on es llegeixen el pes i els entrenaments |
+
+Amb aquestes dues últimes, `provaCremades()` compara l'estimació amb el que deia
+el rellotge sense escriure res. Sense elles, les cremades es posen a mà.
 
 ## Instal·lar-la al mòbil: dues coses que ja han fallat
 

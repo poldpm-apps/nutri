@@ -348,6 +348,14 @@ input[type="file"].entrada { padding: var(--e3); font-size: 14px; }
 .treu:active { transform: scale(.94); }
 @media (hover: hover) and (pointer: fine) { .treu:hover { color: var(--tinta); } }
 .apat-buit { padding: 12px 0; font-size: 14px; color: var(--tinta-2); border-bottom: 1px solid var(--fil); }
+.sempre { display: flex; flex-wrap: wrap; gap: var(--e2); padding-top: var(--e3); }
+.sempre > .gravat { flex: 0 0 100%; }
+.sempre button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: var(--toc);
+  padding: 0 var(--e3); border: 1px solid var(--fil); background: var(--blanc); color: var(--tinta);
+  font: inherit; font-size: 14px; cursor: pointer; }
+.sempre button:disabled { opacity: .5; cursor: default; }
+.sempre-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sempre-g { flex: none; color: var(--tinta-2); }
 .obre-form { margin-top: var(--e3); }
 .obre-form[aria-expanded="true"] { display: none; }
 

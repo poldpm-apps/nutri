@@ -11,7 +11,8 @@
  *
  * DECISIONS DE CÀLCUL (les de FitFat, escrites perquè no es perdin)
  *
- *   1. Les cremades són EL QUE ESCRIU EN POL, i prou. FitFat hi sumava un
+ *   1. Les cremades són EL QUE ESCRIU EN POL i, si no hi escriu res, una
+ *      estimació marcada com a tal (vegeu 45_Cremades.gs). FitFat hi sumava un
  *      metabolisme basal calculat amb Mifflin–St Jeor, però ell ja entra el
  *      total del dia que li dona el rellotge. Sumar-hi un basal el comptaria
  *      dues vegades. El càlcul s'ha tret, no amagat.
@@ -71,7 +72,7 @@ function MODUL_NUTRICIO() {
           { nom: 'id',              tipus: 'text' },
           { nom: 'data',            tipus: 'data' },
           { nom: 'activitat',       tipus: 'num'  },
-          { nom: 'origen',          tipus: 'text', valors: ['app', 'fitfat', 'conversa'] },
+          { nom: 'origen',          tipus: 'text', valors: ['app', 'fitfat', 'conversa', 'estimat'] },
           { nom: 'creat_el',        tipus: 'iso'  },
           { nom: 'actualitzat_el',  tipus: 'iso'  }
         ]
@@ -130,7 +131,7 @@ function MODUL_NUTRICIO() {
                      menut: d.objectius.proteina > 0
                        ? 'objectiu ' + d.objectius.proteina + ' g' : '' }];
       coses.push(d.teCremades
-        ? { text: d.verdicte.text, menut: 'cremades ' + Math.round(d.cremades), fet: true }
+        ? { text: d.verdicte.text, menut: 'cremades ' + Math.round(d.cremades) + (d.estimades ? ' (estimades)' : ''), fet: true }
         : { text: 'Falten les calories cremades', menut: 'sense elles no hi ha balanç',
             urgent: true });
       return { titol: 'Nutrició', urgent: !d.teCremades, accio: 'nutricio', coses: coses };
@@ -161,7 +162,7 @@ function MODUL_NUTRICIO() {
       l.push('- Proteïna: ' + Nutricio.r1(d.totals.proteina) + ' g' +
              (d.objectius.proteina > 0 ? ' (objectiu ' + d.objectius.proteina + ' g)' : ''));
       if (d.teCremades) {
-        l.push('- Cremades: ' + Math.round(d.cremades) + ' kcal');
+        l.push('- Cremades: ' + Math.round(d.cremades) + ' kcal' + (d.estimades ? ' (estimades)' : ''));
         l.push('- Balanç: ' + d.verdicte.text);
       } else {
         l.push('- Encara no has introduït l\'activitat del rellotge, o sigui que el dia no es pot tancar.');
@@ -333,7 +334,9 @@ var Nutricio = (function () {
     var fd = Dades.un('NutricioDies', { data: data });
     var teActivitat = !!(fd && String(fd.activitat).trim() !== '');
     var cremades = fd ? num_(fd.activitat) : 0;
-    var teCremades = teActivitat && cremades > 0;
+    var estimades = !!(fd && fd.origen === 'estimat');
+    /* Una estimació sense res de menjar seria un dèficit del dia sencer. */
+    var teCremades = teActivitat && cremades > 0 && !(estimades && !files.length);
 
     var net = cremades - totals.ingerides;   // positiu = dèficit
 
@@ -345,6 +348,7 @@ var Nutricio = (function () {
       teActivitat: teActivitat,
       cremades: cremades,
       teCremades: teCremades,
+      estimades: teCremades && estimades,
       net: teCremades ? net : null,
       objectius: { deficit: a.objectiuDeficit, proteina: a.objectiuProteina },
       verdicte: verdicte_(teCremades, net, a.objectiuDeficit)
@@ -415,7 +419,54 @@ var Nutricio = (function () {
     }, ['data'], 'nud');
   }
 
+  /** Una estimació no trepitja mai una xifra teva, encara que arribi alhora. */
+  function desaEstimada(data, kcal) {
+    return ambBloqueig_(function () {
+      Dades.invalida('NutricioDies');
+      var f = Dades.un('NutricioDies', { data: data });
+      if (f && f.origen !== 'estimat' && num_(f.activitat) > 0) return false;
+      Dades.desa('NutricioDies', { data: data, activitat: kcal, origen: 'estimat' }, ['data'], 'nud');
+      return true;
+    });
+  }
+
   // --------------------------------------------------------------- aliments
+
+  /**
+   * EL DE SEMPRE: què menges més sovint a cada àpat, amb els últims grams.
+   *
+   * Es compten DIES i no vegades, i amb un de sol no n'hi ha prou: una cosa
+   * que has menjat un cop no és un costum. Dos mesos, perquè el d'aquest estiu
+   * no tapi el d'ara.
+   */
+  function habituals(data) {
+    var desde = Utils.sumaDies(data, -60);
+    var per = {};
+    ingestes_(function (f) { return String(f.data) >= desde && String(f.data) <= String(data); })
+      .forEach(function (f) {
+        var nom = String(f.nom || '').trim();
+        if (!nom || num_(f.grams) <= 0) return;
+        var apat = per[f.apat] = per[f.apat] || {};
+        var k = nom.toLowerCase();
+        var h = apat[k] = apat[k] || { dies: {}, ultim: '' };
+        h.dies[f.data] = true;
+        var quan = String(f.data) + ' ' + String(f.creat_el || '');
+        if (quan >= h.ultim) {
+          h.ultim = quan;
+          h.fila = { nom: nom, grams: num_(f.grams), kcal100: num_(f.kcal100), prot100: num_(f.prot100) };
+        }
+      });
+    var r = {};
+    APATS.forEach(function (m) {
+      var l = per[m.clau] || {};
+      r[m.clau] = Object.keys(l).map(function (k) {
+        return { n: Object.keys(l[k].dies).length, ultim: l[k].ultim, fila: l[k].fila };
+      }).filter(function (h) { return h.n >= 2; })
+        .sort(function (a, b) { return b.n - a.n || (a.ultim < b.ultim ? 1 : -1); })
+        .slice(0, 6).map(function (h) { return h.fila; });
+    });
+    return r;
+  }
 
   function aliments() {
     var f = Dades.llegeix('Aliments', function (x) { return !x.esborrat_el; });
@@ -500,6 +551,7 @@ var Nutricio = (function () {
 
     var activitats = {};
     Dades.llegeix('NutricioDies', function (f) { return dins[String(f.data)]; }).forEach(function (f) {
+      if (f.origen === 'estimat' && !perDia[String(f.data)]) return;
       if (String(f.activitat).trim() !== '') activitats[String(f.data)] = num_(f.activitat);
     });
 
@@ -790,9 +842,14 @@ var Nutricio = (function () {
   function pantalla(p) {
     p = p || {};
     var quin = p.periode || 'dia';
+    var elDia = null;
+    if (quin === 'dia') {
+      elDia = dia(p.data);
+      elDia.habituals = habituals(elDia.data);
+    }
     return {
       periode: quin,
-      dades: quin === 'dia' ? dia(p.data) : periode(p.data || Utils.avui(), quin),
+      dades: elDia || periode(p.data || Utils.avui(), quin),
       // Els aliments només fan falta on hi ha el formulari d'afegir.
       aliments: quin === 'dia' ? aliments() : [],
       ajustos: ajustos()
@@ -830,6 +887,7 @@ var Nutricio = (function () {
       proteina: Nutricio.r1(d.totals.proteina),
       objectiuProteina: d.objectius.proteina,
       cremades: d.teCremades ? Math.round(d.cremades) : null,
+      cremadesEstimades: d.estimades,
       balanc: d.net === null ? null : Math.round(d.net),
       verdicte: d.verdicte.text,
       apats: d.apats.map(function (m) {
@@ -1080,6 +1138,8 @@ var Nutricio = (function () {
     afegeixPlat: afegeixPlat,
     treu: treu,
     desaActivitat: desaActivitat,
+    desaEstimada: desaEstimada,
+    habituals: habituals,
     aliments: aliments,
     desaAliment: desaAliment,
     treuAliment: treuAliment,

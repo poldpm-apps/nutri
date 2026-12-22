@@ -442,7 +442,7 @@ const MOCK = `
           n.dades.apats.forEach(function (a) { a.items = []; a.kcal = 0; a.proteina = 0; });
           n.dades.totals = { ingerides: 0, proteina: 0 };
           n.dades.cremades = 0; n.dades.activitat = 0;
-          n.dades.teCremades = false; n.dades.teActivitat = false; n.dades.net = null;
+          n.dades.estimades = false; n.dades.teCremades = false; n.dades.teActivitat = false; n.dades.net = null;
           n.dades.verdicte = { estat: 'sense_dades',
                                text: 'Introdueix les calories cremades per tancar el dia.' };
         }
@@ -507,6 +507,7 @@ const MOCK = `
       if (accio === 'activitat') {
         NUTRI.dia.dades.cremades = NUTRI.dia.dades.activitat = Number(p.kcal) || 0;
         NUTRI.dia.dades.teCremades = (Number(p.kcal) || 0) > 0;
+        NUTRI.dia.dades.estimades = false;
         recalculaNutri();
         return { ok: true };
       }

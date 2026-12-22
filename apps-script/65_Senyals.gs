@@ -224,6 +224,7 @@ var Senyals = (function () {
  * perquè no sigui un degoteig. El pressupost de dos al dia mana igualment.
  */
 function triggerSenyals() {
+  ompleCremades_();     // va amb aquest perquè no calgui cap automatisme més
   var r = Senyals.passa({});
   var resum = 'trobats ' + r.trobats + ' · enviats ' + r.enviats +
               (r.motiu ? ' · ' + r.motiu : '');

@@ -1662,6 +1662,107 @@ console.log('\nLa foto del plat: llegir no escriu, apuntar ho fa d\'un cop');
   cal('la foto no es queda als paràmetres que veu el registre d\'errors', params.imatge === '[foto]', params.imatge);
 }
 
+// ------------------------------------------- les cremades soles i el de sempre
+console.log('\nLes cremades s\'estimen soles, i el de sempre surt dels teus dies');
+{
+  const PES = 75;
+  const dia = (n) => '2026-11-' + String(n).padStart(2, '0');
+  const AVUI = dia(25);
+  /** Un servidor amb un cos de mentida: base de 30 kcal/kg i 8.000 passos. */
+  const munta = (op) => {
+    const ctx = carregaTotElServidor();
+    const props = { INTERVALS_CLAU: 'k', ID_FULL_COS: 'https://docs.google.com/spreadsheets/d/id-cos/edit#gid=0' };
+    if (op.senseClau) delete props.INTERVALS_CLAU;
+    const passos = {};
+    for (let n = 1; n <= 25; n++) passos[dia(n)] = 8000;
+    Object.assign(passos, op.passos || {});
+    const taula = {
+      Ingestes: op.ingestes || [{ data: dia(24), nom: 'x', grams: 100, kcal100: 100, prot100: 10, apat: 'dinar' }],
+      NutricioDies: op.dies || []
+    };
+    let obert = null;
+    ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => props[k] || null }) };
+    ctx.Utils.avui = () => AVUI;
+    ctx.Utilities = { base64Encode: (x) => x, formatDate: (d, tz, f) => (f === 'H' ? String(op.hora || 12) : d.toISOString().slice(0, 10)) };
+    ctx.Config = { zonaHoraria: () => 'Europe/Madrid', getNum: (k, d) => d, get: (k, d) => d, esSi: () => false };
+    ctx.UrlFetchApp = { fetch: () => ({ getResponseCode: () => op.codi || 200,
+      getContentText: () => JSON.stringify(Object.keys(passos).map((id) => ({ id, steps: passos[id] }))) }) };
+    ctx.SpreadsheetApp = { openById: (id) => { obert = id; return { getSheetByName: (nom) => ({
+      getDataRange: () => ({ getValues: () => nom === 'Seguiment'
+        ? [['data', 'pes'], [new Date('2026-10-30T12:00:00Z'), PES], ['', 99]]
+        : [['data', 'mena', 'km', 'desnivell', 'minuts', 'kcal']].concat(op.sessions || []) }) }) }; } };
+    ctx.Dades = {
+      llegeix: (f, filtre) => (taula[f] || []).filter((x) => !filtre || filtre(x)),
+      un: (f, q) => taula[f].filter((x) => x.data === q.data)[0] || null,
+      invalida() {},
+      desa: (f, o) => {
+        const ja = taula[f].filter((x) => x.data === o.data)[0];
+        if (ja) Object.assign(ja, o); else taula[f].push(o);
+        return o;
+      }
+    };
+    return { ctx, taula, obert: () => obert };
+  };
+  const PASSOS = 8000 * 0.00075 * 0.5 * PES;     // 225
+  const reals = [];
+  for (let n = 1; n <= 10; n++) reals.push({ data: dia(n), activitat: 30 * PES + PASSOS, origen: 'app' });
+
+  let m = munta({ dies: reals.slice() });
+  let r = m.ctx.Cremades.fes();
+  let f = m.taula.NutricioDies.filter((x) => x.data === dia(24))[0];
+  cal('aprèn la base del teu rellotge i omple ahir', r.omplerts === 1 && f && f.activitat === 2480 && f.origen === 'estimat',
+      JSON.stringify([r, f]));
+  cal('de l\'adreça del full en treu l\'identificador', m.obert() === 'id-cos', m.obert());
+  cal('la pantalla ho sap', m.ctx.Nutricio.dia(dia(24)).estimades === true);
+  cal('tornar-hi no reescriu res', m.ctx.Cremades.fes().omplerts === 0);
+  cal('una estimació no trepitja el que has escrit tu',
+      m.ctx.Nutricio.desaActivitat(dia(24), 2900) && m.ctx.Nutricio.desaEstimada(dia(24), 2000) === false &&
+      m.ctx.Cremades.fes().omplerts === 0 && f.activitat === 2900 && f.origen === 'app', JSON.stringify(f));
+
+  m = munta({});
+  m.ctx.Cremades.fes();
+  f = m.taula.NutricioDies[0];
+  cal('sense dies per aprendre\'n fa servir la base general', f && f.activitat === Math.round((26.4 * PES + PASSOS) / 10) * 10,
+      JSON.stringify(f));
+
+  m = munta({ passos: { [dia(24)]: null } });
+  cal('sense passos no s\'inventa res', m.ctx.Cremades.fes().omplerts === 0);
+  m = munta({ senseClau: true });
+  r = m.ctx.Cremades.fes();
+  cal('sense la clau no fa res i diu què falta', r.omplerts === 0 && /INTERVALS_CLAU/.test(r.motiu), r.motiu);
+  m = munta({ codi: 500 });
+  let peta = false;
+  try { m.ctx.ompleCremades_(); } catch (e) { peta = true; }
+  cal('si Intervals no respon, l\'automatisme continua', !peta && m.taula.NutricioDies.length === 0);
+
+  const avuiMenja = [{ data: AVUI, nom: 'x', grams: 100, kcal100: 100, prot100: 1, apat: 'dinar' }];
+  cal('avui no s\'estima al migdia', munta({ ingestes: avuiMenja }).ctx.Cremades.fes().omplerts === 0);
+  cal('i al vespre sí', munta({ ingestes: avuiMenja, hora: 21 }).ctx.Cremades.fes().omplerts === 1);
+  cal('un dia sense menjar apuntat no s\'omple', munta({ ingestes: [] }).ctx.Cremades.fes().omplerts === 0);
+
+  m = munta({ ingestes: [], dies: [{ data: dia(24), activitat: 2400, origen: 'estimat' }] });
+  cal('i si treus tot el menjar, l\'estimació deixa de fer balanç',
+      m.ctx.Nutricio.dia(dia(24)).net === null && m.ctx.Nutricio.periode(dia(24), 'setmana').diesApuntats === 0);
+
+  const mov = m.ctx.Cremades.moviment;
+  /* 6 km són els 8.000 passos: no en queda cap fora de la sortida. */
+  cal('els passos d\'una sortida no compten dues vegades',
+      mov(8000, [{ mena: 'trail', km: 6, minuts: 60, kcal: 500 }], PES) === 500 - PES,
+      String(mov(8000, [{ mena: 'trail', km: 6, minuts: 60, kcal: 500 }], PES)));
+
+  const ing = (d, nom, grams, apat) => ({ data: d, nom, grams, kcal100: 61, prot100: 3.5, apat: apat || 'berenar' });
+  m = munta({ ingestes: [
+    ing(dia(20), 'Iogurt', 125), ing(dia(21), 'iogurt', 250), ing(dia(22), 'Plàtan', 120), ing(dia(23), 'Plàtan', 100),
+    ing(dia(24), 'Plàtan', 110), ing(dia(24), 'Pastís', 90), ing(dia(24), 'Pastís', 90),
+    ing('2026-06-01', 'Gelat', 80), ing('2026-06-02', 'Gelat', 80),
+    { ...ing(dia(19), 'Croissant', 60), esborrat_el: 'x' }, { ...ing(dia(18), 'Croissant', 60), esborrat_el: 'x' }
+  ] });
+  const h = m.ctx.Nutricio.pantalla({ periode: 'dia', data: AVUI }).dades.habituals;
+  cal('el de sempre: per dies, del més repetit al menys, amb els últims grams',
+      h.berenar.map((x) => x.nom + x.grams).join() === 'Plàtan110,iogurt250' && h.dinar.length === 0,
+      JSON.stringify(h));
+}
+
 // ------------------------------------------------ els avisos
 console.log("\nAvisos: les dues peces de Firebase, l'una darrere l'altra");
 {

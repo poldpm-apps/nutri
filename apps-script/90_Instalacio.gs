@@ -357,6 +357,7 @@ function triggerTancamentNutricio() {
     var dia = Utilities.formatDate(ara, tz, 'yyyy-MM-dd');
     if (hora < 12) dia = Utils.sumaDies(dia, -1);   // se n'ha anat de mitjanit
 
+    ompleCremades_();          // si es poden estimar, no cal demanar-te res
     var d = Nutricio.dia(dia);
     if (d.teCremades) {
       Log.info('trigger.tancament', 'Dia ja tancat, cap avís', { data: dia });

@@ -392,29 +392,54 @@ App.registraVista('nutricio', {
                 apats === 0 ? 'res apuntat' : apats === 1 ? '1 àpat' : apats + ' àpats') +
           xifraProteina('Proteïna', t.proteina, d.objectius.proteina) +
           xifra('Cremades', d.teCremades ? m0(d.cremades) : '—', d.teCremades ? 'kcal' : '',
-                d.teCremades ? 'del rellotge' : 'falten') +
+                d.teCremades ? (d.estimades ? 'estimades' : 'del rellotge') : 'falten') +
         '</section>';
     }
 
     /** El tancament: el que has cremat, i què en surt. */
     function blocTanca(d) {
       var compte = d.teCremades
-        ? m0(d.cremades) + ' cremades ' + MENYS + ' ' + m0(d.totals.ingerides) + ' ingerides → ' +
+        ? m0(d.cremades) + ' cremades' + (d.estimades ? ' (estimades) ' : ' ') + MENYS + ' ' + m0(d.totals.ingerides) + ' ingerides → ' +
           signe(d.net) + m0(d.net) + ' kcal (' + (d.net > 0 ? 'dèficit' : d.net < 0 ? 'superàvit' : 'equilibri') + ')'
         : m0(d.totals.ingerides) + ' kcal ingerides · falten les cremades';
 
       return '<div class="sec-cap"><h2 id="t-tanca">Tancament</h2><span class="gravat">la meta del dia</span></div>' +
         '<div class="meta-cos">' +
-          '<label class="camp" for="n-activitat"><span>Calories cremades · total del dia, del rellotge</span></label>' +
+          '<label class="camp" for="n-activitat"><span>' + (d.estimades
+            ? 'Calories cremades · estimades. Si hi poses les del rellotge, manen'
+            : 'Calories cremades · total del dia, del rellotge') + '</span></label>' +
           '<div class="cremades">' +
             '<input id="n-activitat" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="' +
-              (d.teActivitat ? esc(String(d.activitat)) : '') + '" placeholder="2400">' +
+              (d.teActivitat && !d.estimades && d.activitat > 0 ? esc(String(d.activitat)) : '') +
+              '" placeholder="' + (d.estimades ? r0(d.cremades) : '2400') + '">' +
             '<span aria-hidden="true">kcal</span>' +
           '</div>' +
           '<p class="compte">' + esc(compte) + '</p>' +
           '<p class="veredicte-linia" data-estat="' + esc(d.verdicte.estat) + '" role="status">' +
             esc(ambMilers(d.verdicte.text)) + '</p>' +
         '</div>';
+    }
+
+    /** EL DE SEMPRE: un toc i apuntat, amb els grams de l'última vegada. Els
+        que ja són a l'àpat no hi surten. */
+    function habitualsDe(d, clau, apat) {
+      var ja = {};
+      apat.items.forEach(function (i) { ja[String(i.nom).trim().toLowerCase()] = true; });
+      return ((d.habituals || {})[clau] || []).filter(function (h) {
+        return !ja[h.nom.toLowerCase()];
+      }).slice(0, 4);
+    }
+
+    function blocHabituals(d, m, apat) {
+      var l = habitualsDe(d, m.clau, apat);
+      if (!l.length) return '';
+      return '<div class="sempre" role="group" aria-label="El de sempre ' + esc(m.art) + '">' +
+        '<span class="gravat">El de sempre</span>' +
+        l.map(function (h) {
+          return '<button type="button" data-sempre="' + esc(h.nom) + '" aria-label="Apunta ' + esc(h.nom) + ', ' +
+            r0(h.grams) + ' grams, ' + esc(m.art) + '">' + ic('mes', 'ic-p') +
+            '<span class="sempre-nom">' + esc(h.nom) + '</span><span class="sempre-g">' + r0(h.grams) + ' g</span></button>';
+        }).join('') + '</div>';
     }
 
     function blocApat(d, m, idx) {
@@ -445,6 +470,7 @@ App.registraVista('nutricio', {
               '</li>';
             }).join('') + '</ul>'
           : '<p class="apat-buit">Encara no hi has apuntat res.</p>') +
+        blocHabituals(d, m, apat) +
 
         /* EL FORMULARI VE PLEGAT, I NOMÉS N'HI HA UN D'OBERT.
            Els tres àpats amb el formulari desplegat feien la pàgina molt
@@ -685,6 +711,7 @@ App.registraVista('nutricio', {
         if (dades && dades.totals) {
           dades.activitat = kcal;
           dades.teActivitat = kcal > 0;
+          dades.estimades = false;
           dades.cremades = kcal;
           dades.teCremades = kcal > 0;
           dades.net = kcal > 0 ? kcal - dades.totals.ingerides : null;
@@ -939,6 +966,29 @@ App.registraVista('nutricio', {
             bd.disabled = false;
             bd.dataset.carregant = '0';
             diguesMal(err.message, null);
+          });
+        });
+
+        sec.querySelectorAll('[data-sempre]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var h = ((dades.habituals || {})[apat] || []).filter(function (x) { return x.nom === b.dataset.sempre; })[0];
+            if (!h) return;
+            /* Tots aturats fins que respon: dos tocs seguits serien dos plats. */
+            var tots = arrel.querySelectorAll('[data-sempre]');
+            tots.forEach(function (x) { x.disabled = true; });
+            b.dataset.carregant = '1';
+            escriu('nutricio', 'afegeix', {
+              data: data, apat: apat, nom: h.nom, grams: h.grams, kcal100: h.kcal100, prot100: h.prot100
+            }, quePinto()).then(function (r) {
+              App.brindis('«' + h.nom + '» · ' + r0(h.grams) + ' g apuntat ' +
+                (APATS.filter(function (m) { return m.clau === apat; })[0] || { art: '' }).art);
+              Cau.oblida('nutricio.');
+              aplica(r, false, true);
+            }).catch(function (err) {
+              tots.forEach(function (x) { x.disabled = false; });
+              b.dataset.carregant = '0';
+              App.brindis(err.message, 'error');
+            });
           });
         });
 

@@ -140,7 +140,14 @@ export function dades(AVUI, menys) {
     const net = cremades - totals.ingerides;
     return {
       data, apats, totals,
-      activitat: cremades, teActivitat: true, cremades, teCremades: true, net,
+      activitat: cremades, teActivitat: true, cremades, teCremades: true, estimades: true, net,
+      habituals: {
+        dinar: [{ nom: 'Arròs bullit', grams: 180, kcal100: 130, prot100: 2.7 },
+                { nom: 'Amanida verda amb tomàquet i olives', grams: 150, kcal100: 60, prot100: 1.5 },
+                { nom: 'Pa integral', grams: 60, kcal100: 247, prot100: 8.5 }],
+        berenar: [{ nom: 'Plàtan', grams: 120, kcal100: 89, prot100: 1.1 }],
+        sopar: []
+      },
       objectius: { deficit: 500, proteina: 140 },
       verdicte: { estat: net >= 500 ? 'deficit_assolit' : 'deficit',
                   text: 'Dèficit de ' + Math.round(net) + ' kcal' +
