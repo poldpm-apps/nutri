@@ -1662,5 +1662,14 @@ console.log('\nLa foto del plat: llegir no escriu, apuntar ho fa d\'un cop');
   cal('la foto no es queda als paràmetres que veu el registre d\'errors', params.imatge === '[foto]', params.imatge);
 }
 
+// ------------------------------------------------ els avisos
+console.log("\nAvisos: les dues peces de Firebase, l'una darrere l'altra");
+{
+  const not = fs.readFileSync('apps-script/ui_notifica.html', 'utf8');
+  cal('la de missatgeria espera la principal',
+      /return guio\(SDK \+ 'firebase-app-compat\.js'\);\s*\}\)\s*\.then\(function \(\) \{ return guio\(SDK \+ 'firebase-messaging-compat\.js'\)/.test(not));
+  cal('i un intent fallit es pot repetir', /carregant = null;\s*throw err;/.test(not));
+}
+
 console.log(falles ? '\n' + falles + ' falla(des).\n' : '\nTot correcte.\n');
 process.exit(falles ? 1 : 0);
