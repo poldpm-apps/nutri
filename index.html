@@ -518,7 +518,7 @@ input[type="file"].entrada { padding: var(--e3); font-size: 14px; }
 <body>
 <!-- GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER.
      La font són els fitxers de apps-script/. Torna a executar npm run construeix. -->
-<script>window.MARCA_JEFE = "2026-12-22 18:56 · en curs";</script>
+<script>window.MARCA_JEFE = "2026-12-22 19:18 · en curs";</script>
 <!--
   THESIS: cada dia és una carena amb un pols a la posició del seu balanç; la
     setmana i el mes són les carenes apilades. Germana de l'app del cos.
@@ -615,7 +615,7 @@ input[type="file"].entrada { padding: var(--e3); font-size: 14px; }
 
 <script>
 /* GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER. */
-window.MARCA_JEFE = "2026-12-22 18:56 · en curs";
+window.MARCA_JEFE = "2026-12-22 19:18 · en curs";
 </script>
 
 <script>
@@ -1535,15 +1535,32 @@ var Jefe = (function () {
             '<input class="entrada" id="c-url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" ' +
             'value="' + esc(cfg.url || '') + '" aria-describedby="c-mal"></label>') +
         '<label class="camp"><span>Clau d\'accés</span>' +
-          '<input class="entrada" id="c-clau" type="password" autocomplete="off" ' +
+          /* ES VEU, i no amb punts. Amb punts no se sap si s'hi ha enganxat dues
+             vegades, i el gestor de contrasenyes del mòbil la podia canviar per
+             la d'una altra app del mateix lloc web. És la pantalla del teu mòbil. */
+          '<input class="entrada" id="c-clau" type="text" name="clau-nutricio" autocomplete="off" ' +
+          'autocapitalize="none" autocorrect="off" spellcheck="false" ' +
           'placeholder="la que t\'ha donat generaClauAcces()" value="' + esc(cfg.clau || '') + '" ' +
-          'aria-describedby="c-mal"></label>' +
+          'aria-describedby="c-compte c-mal"></label>' +
+        '<p class="menut" id="c-compte" aria-live="polite" style="margin:0 0 var(--e2)"></p>' +
         '<p class="camp-mal" id="c-mal" role="alert" hidden></p>' +
         '<p class="menut" style="margin:0 0 var(--e4)">La clau es desa només en aquest ' +
           'navegador. No surt d\'aquí excepte cap al teu propi servidor.</p>' +
         '<button class="btn btn-primari btn-ple" data-connecta="1">Connecta</button>');
 
       var mal = cos.querySelector('#c-mal');
+      var campClau = cos.querySelector('#c-clau'), compte = cos.querySelector('#c-compte');
+      /* Ni espais ni caràcters invisibles: els missatges i les notes n'hi posen,
+         i `trim()` no els treu tots. */
+      function clauNeta() { return campClau.value.replace(/[\s\u200B-\u200F\u2060\uFEFF]/g, ''); }
+      function compta() {
+        var n = clauNeta().length;
+        compte.textContent = n ? n + ' caràcters. La de generaClauAcces() en fa 48.' : '';
+      }
+      campClau.addEventListener('input', compta);
+      campClau.addEventListener('focus', function () { campClau.select(); });   // enganxar substitueix
+      compta();
+
       function diguesQue(text, quin) {
         mal.textContent = text;
         mal.hidden = false;
@@ -1564,7 +1581,7 @@ var Jefe = (function () {
       boto.addEventListener('click', function () {
         var campUrl = cos.querySelector('#c-url');
         var url = campUrl ? campUrl.value.trim() : (cfg.url || '');
-        var clau = cos.querySelector('#c-clau').value.trim();
+        var clau = clauNeta();
         mal.hidden = true;
 
         if (!dins && !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)) {
@@ -1585,7 +1602,7 @@ var Jefe = (function () {
           .catch(function (err) {
             boto.dataset.carregant = '0';
             Servidor.esborra();
-            diguesQue(err.clauDolenta ? 'La clau no és correcta'
+            diguesQue(err.clauDolenta ? 'La clau no és correcta: n\'han arribat ' + clau.length + ' caràcters'
                     : err.xarxa ? 'No s\'ha pogut arribar al servidor. Mira l\'adreça i la connexió.'
                     : err.message, '#c-clau');
           });

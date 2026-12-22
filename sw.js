@@ -22,7 +22,7 @@
    «tot el que no sigui meu», cada app que s'actualitzés buidaria la de les
    altres. */
 var PREFIX = 'nutricio-';
-var CAU = PREFIX + 'v10';  // v10: la foto del plat
+var CAU = PREFIX + 'v11';  // v11: la clau es veu en connectar
 var ESSENCIALS = [
   './',
   './index.html',
