@@ -1719,6 +1719,15 @@ console.log('\nLes cremades s\'estimen soles, i el de sempre surt dels teus dies
       m.ctx.Nutricio.desaActivitat(dia(24), 2900) && m.ctx.Nutricio.desaEstimada(dia(24), 2000) === false &&
       m.ctx.Cremades.fes().omplerts === 0 && f.activitat === 2900 && f.origen === 'app', JSON.stringify(f));
 
+  /* Set dies de fa quatre mesos: la primera prova real. Treient-ne un per
+     comparar-lo, els altres sis han de continuar valent. */
+  m = munta({ dies: ['2026-07-01', '2026-07-02', '2026-07-03', '2026-07-04', '2026-07-05', '2026-07-06', '2026-07-07']
+                .map((d) => ({ data: d, activitat: 30 * PES + PASSOS, origen: 'app' })),
+              passos: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => ['2026-07-0' + n, 8000])) });
+  const text = m.ctx.provaCremades();
+  cal('amb pocs dies i vells, també n\'aprèn, i la comparació és justa',
+      /Base apresa de 7 dies/.test(text) && /2026-07-01 · rellotge 2475 · estimat 2480/.test(text), text);
+
   m = munta({});
   m.ctx.Cremades.fes();
   f = m.taula.NutricioDies[0];

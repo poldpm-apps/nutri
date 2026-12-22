@@ -35,8 +35,11 @@ var PROP_FULL_COS = 'ID_FULL_COS';
 var Cremades = (function () {
 
   var DIES_ENRERE = 3;       // els passos arriben tard: els últims dies es repassen
-  var DIES_APRENDRE = 120;
-  var MINIM_APRENDRE = 7;
+  /* UN ANY, i no quatre mesos: amb el teu rellotge copiat només de tant en
+     tant, una finestra curta es quedava sense dies i l'estimació queia de cop
+     quatre-centes kcal, que és el que li falta a la base general. */
+  var DIES_APRENDRE = 365;
+  var MINIM_APRENDRE = 5;
   var HORA_AVUI = 21;
   var KM_PER_PAS = 0.00075;
 
