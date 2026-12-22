@@ -178,16 +178,6 @@ console.log('\nLa porta: cap crida sense clau, vingui d\'on vingui');
   ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) };
   const sense = ctx.api(CLAU, 'finances', 'llegeix', {});
   cal('servidor sense clau configurada: ho diu', sense.ok === false && /generaClauAcces/.test(sense.error), JSON.stringify(sense));
-
-  /* EL QUE S'INJECTA A LA PÀGINA QUE SE SERVEIX SENSE CLAU.
-     Hi anava `estatSistema()` sencer, amb l'identificador i l'URL del full. */
-  ctx.Moduls.perAlClient = () => [{ id: 'finances', nom: 'Finances' }];
-  const pub = ctx.estatPublic_();
-  cal('la pàgina pública porta els mòduls', pub.moduls.length === 1, JSON.stringify(pub));
-  cal('i no porta l\'adreça del full', !/FULL-123/.test(JSON.stringify(pub)), JSON.stringify(pub));
-
-  cal('el text d\'un error s\'escapa', ctx.escapaHtml_('<script>x</script>').indexOf('<') === -1,
-      ctx.escapaHtml_('<script>x</script>'));
 }
 
 // ------------------------------------------------------------- actualitzaMoltes
@@ -1799,6 +1789,60 @@ console.log("\nAvisos: les dues peces de Firebase, l'una darrere l'altra");
   cal('la de missatgeria espera la principal',
       /return guio\(SDK \+ 'firebase-app-compat\.js'\);\s*\}\)\s*\.then\(function \(\) \{ return guio\(SDK \+ 'firebase-messaging-compat\.js'\)/.test(not));
   cal('i un intent fallit es pot repetir', /carregant = null;\s*throw err;/.test(not));
+}
+
+// ------------------------------------------------------------------- widget
+console.log("\nEl widget: un enllaç que només llegeix el resum");
+{
+  const ctx = carregaTotElServidor();
+  const props = { CLAU_ACCES: 'la-clau-de-l-app' };
+  const registre = [];
+  let obert = 0;
+  ctx.PropertiesService = { getScriptProperties: () => ({
+    getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; } }) };
+  ctx.Logger = { log: (t) => registre.push(t) };
+  ctx.Log = { info() {}, avis() {}, error: (_o, err) => console.log(err) };
+  ctx.ContentService = { MimeType: { JSON: 'json' },
+    createTextOutput: (t) => ({ text: t, setMimeType() { return this; } }) };
+  ctx.Utilities = {
+    DigestAlgorithm: {}, Charset: {}, getUuid: () => 'aaaa-bbbb-cccc',
+    computeDigest: (_a, t) => { const b = new Array(32).fill(0);
+      [...String(t)].forEach((c, i) => { b[i % 32] = (b[i % 32] * 31 + c.charCodeAt(0) + i) % 251; }); return b; },
+    formatDate: (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(d) };
+  const ARA = Date.parse('2026-12-22T10:00:00Z');
+  ctx.Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(ARA); } };
+  const demana = (resum) => ctx.doGet({ parameter: resum === undefined ? {} : { resum } }).text;
+  ctx.Dades = {
+    un: (f, q) => fulls[f].find((x) => x.data === q.data) || null,
+    llegeix: (f, filtre) => { obert++; return fulls[f].filter(filtre || (() => true)); } };
+  const fulls = {
+    Ingestes: [
+      { id: '1', data: '2026-12-22', apat: 'dinar', nom: 'Arròs', grams: 200, kcal100: 150, prot100: 10 },
+      { id: '2', data: '2026-12-20', apat: 'dinar', nom: 'Pa', grams: 100, kcal100: 250, prot100: 8 },
+      { id: '3', data: '2026-12-15', apat: 'dinar', nom: 'Vell', grams: 100, kcal100: 250, prot100: 8 }],
+    NutricioDies: [
+      { data: '2026-12-22', activitat: 2300, origen: 'estimat' }, { data: '2026-12-20', activitat: 200 }]
+  };
+  ctx.Config = { getNum: (k, d) => (k === 'nutri_objectiu_proteina' ? 140 : d), zonaHoraria: () => 'Europe/Madrid' };
+  cal("abans de crear l'enllaç no respon res", demana('x') === '{"ok":false}' && !obert);
+  cal("crear-lo no torna l'enllaç a qui el crida: només surt al registre",
+      ctx.enllacWidget() === undefined && registre[0].includes('?resum=' + props.CLAU_WIDGET));
+  const clau = props.CLAU_WIDGET;
+  ctx.enllacWidget();
+  cal('tornar-hi dona el mateix enllaç', props.CLAU_WIDGET === clau);
+  cal("una clau dolenta, o la de l'app, no obren el full",
+      demana('dolenta') === '{"ok":false}' && demana(props.CLAU_ACCES) === '{"ok":false}' && !obert);
+  cal("la clau del widget no obre l'app", ctx.api(clau, 'nucli', 'estat', {}).ok === false);
+  cal("sense enllaç no se serveix cap pàgina, i el text no diu res de ningú",
+      /el servidor funciona/.test(demana()) && !obert);
+
+  const r = JSON.parse(demana(clau));
+  cal('hi ha el menjat, el cremat i la proteïna', r.menjat === 300 && r.cremat === 2300 && r.estimat && r.prot === 20, JSON.stringify(r));
+  cal('set dies seguits, encara que passin de setmana',
+      r.setmana.length === 7 && r.setmana[0].d === '2026-12-16' && r.setmana[6].d === '2026-12-22', JSON.stringify(r.setmana));
+  cal('amb el balanç de cada dia, i buit on no es pot saber',
+      r.setmana[6].net === 2000 && r.setmana[4].net === -50 && r.setmana[5].net === null);
+  cal('cap nom del que has menjat no en surt', !/Arròs|Pa\b/.test(JSON.stringify(r)));
 }
 
 console.log(falles ? '\n' + falles + ' falla(des).\n' : '\nTot correcte.\n');

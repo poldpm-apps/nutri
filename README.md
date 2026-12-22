@@ -64,6 +64,7 @@ Mai al codi ni al repositori.
 |---|---|
 | `ID_FULL` | el full de càlcul; la posa `configura()` |
 | `CLAU_ACCES` | la clau de la pantalla; la posa `generaClauAcces()` |
+| `CLAU_WIDGET` | la clau de l'enllaç del widget, que només llegeix un resum; la posa `enllacWidget()` (`70_Widget.gs`) |
 | `FIREBASE_COMPTE` | els avisos al mòbil |
 | `INTERVALS_CLAU` | els passos, per estimar les cremades; la mateixa que a El cos |
 | `ID_FULL_COS` | l'adreça del full d'El cos, d'on es llegeixen el pes i els entrenaments |
