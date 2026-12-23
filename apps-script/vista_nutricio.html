@@ -376,7 +376,7 @@ App.registraVista('nutricio', {
       var t = d.totals, obj = d.objectius.deficit || 0;
       var estat = d.verdicte.estat;
       var paraula = d.teCremades ? (PARAULA[estat] || d.verdicte.text)
-                  : (t.ingerides > 0 ? 'Falten les cremades' : 'Encara no hi ha res');
+                  : (d.falta ? 'Falta ' + d.falta : t.ingerides > 0 ? 'Falten les cremades' : 'Encara no hi ha res');
       var apats = d.apats.filter(function (a) { return a.items && a.items.length; }).length;
 
       return '<section class="veredicte" aria-labelledby="v-text">' +
@@ -391,8 +391,8 @@ App.registraVista('nutricio', {
           xifra('Ingerides', m0(t.ingerides), 'kcal',
                 apats === 0 ? 'res apuntat' : apats === 1 ? '1 àpat' : apats + ' àpats') +
           xifraProteina('Proteïna', t.proteina, d.objectius.proteina) +
-          xifra('Cremades', d.teCremades ? m0(d.cremades) : '—', d.teCremades ? 'kcal' : '',
-                d.teCremades ? (d.estimades ? 'estimades' : 'del rellotge') : 'falten') +
+          xifra('Cremades', d.teCremades || d.falta ? m0(d.cremades) : '—', d.teCremades || d.falta ? 'kcal' : '',
+                d.falta ? 'estimades' : d.teCremades ? (d.estimades ? 'estimades' : 'del rellotge') : 'falten') +
         '</section>';
     }
 
@@ -401,17 +401,17 @@ App.registraVista('nutricio', {
       var compte = d.teCremades
         ? m0(d.cremades) + ' cremades' + (d.estimades ? ' (estimades) ' : ' ') + MENYS + ' ' + m0(d.totals.ingerides) + ' ingerides → ' +
           signe(d.net) + m0(d.net) + ' kcal (' + (d.net > 0 ? 'dèficit' : d.net < 0 ? 'superàvit' : 'equilibri') + ')'
-        : m0(d.totals.ingerides) + ' kcal ingerides · falten les cremades';
+        : m0(d.totals.ingerides) + ' kcal ingerides · ' + (d.falta ? 'falta ' + d.falta : 'falten les cremades');
 
       return '<div class="sec-cap"><h2 id="t-tanca">Tancament</h2><span class="gravat">la meta del dia</span></div>' +
         '<div class="meta-cos">' +
-          '<label class="camp" for="n-activitat"><span>' + (d.estimades
+          '<label class="camp" for="n-activitat"><span>' + (d.estimades || d.falta
             ? 'Calories cremades · estimades. Si hi poses les del rellotge, manen'
             : 'Calories cremades · total del dia, del rellotge') + '</span></label>' +
           '<div class="cremades">' +
             '<input id="n-activitat" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="' +
-              (d.teActivitat && !d.estimades && d.activitat > 0 ? esc(String(d.activitat)) : '') +
-              '" placeholder="' + (d.estimades ? r0(d.cremades) : '2400') + '">' +
+              (d.teActivitat && !d.estimades && !d.falta && d.activitat > 0 ? esc(String(d.activitat)) : '') +
+              '" placeholder="' + (d.estimades || d.falta ? r0(d.cremades) : '2400') + '">' +
             '<span aria-hidden="true">kcal</span>' +
           '</div>' +
           '<p class="compte">' + esc(compte) + '</p>' +
@@ -712,6 +712,7 @@ App.registraVista('nutricio', {
           dades.activitat = kcal;
           dades.teActivitat = kcal > 0;
           dades.estimades = false;
+          dades.falta = '';
           dades.cremades = kcal;
           dades.teCremades = kcal > 0;
           dades.net = kcal > 0 ? kcal - dades.totals.ingerides : null;

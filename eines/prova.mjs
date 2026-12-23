@@ -1687,7 +1687,7 @@ console.log('\nLes cremades s\'estimen soles, i el de sempre surt dels teus dies
     for (let n = 1; n <= 25; n++) passos[dia(n)] = 8000;
     Object.assign(passos, op.passos || {});
     const taula = {
-      Ingestes: op.ingestes || [{ data: dia(24), nom: 'x', grams: 100, kcal100: 100, prot100: 10, apat: 'dinar' }],
+      Ingestes: op.ingestes || ['dinar', 'sopar'].map((apat) => ({ data: dia(24), nom: 'x', grams: 100, kcal100: 100, prot100: 10, apat })),
       NutricioDies: op.dies || []
     };
     let obert = null;
@@ -1763,6 +1763,20 @@ console.log('\nLes cremades s\'estimen soles, i el de sempre surt dels teus dies
   cal('i si treus tot el menjar, l\'estimació deixa de fer balanç',
       m.ctx.Nutricio.dia(dia(24)).net === null && m.ctx.Nutricio.periode(dia(24), 'setmana').diesApuntats === 0);
 
+  /* EL PRIMER DIA QUE ES VA OMPLIR SOL: només el sopar, i «Objectiu assolit». */
+  const sopar = { data: dia(24), nom: 'x', grams: 100, kcal100: 392, prot100: 31, apat: 'sopar' };
+  m = munta({ ingestes: [sopar], dies: [{ data: dia(24), activitat: 2550, origen: 'estimat' }] });
+  let q = m.ctx.Nutricio.dia(dia(24));
+  cal('amb una estimació i sense el dinar, no hi ha balanç i diu què falta',
+      q.net === null && q.falta === 'el dinar' && /Falta apuntar el dinar/.test(q.verdicte.text), JSON.stringify(q.verdicte));
+  cal('ni entra a la mitjana de la setmana', m.ctx.Nutricio.periode(dia(24), 'setmana').diesAmbBalanc === 0);
+  m.taula.Ingestes.push({ ...sopar, apat: 'dinar' });
+  cal('en apuntar-hi el dinar, es tanca sol', m.ctx.Nutricio.dia(dia(24)).net === 2550 - 784 &&
+      m.ctx.Nutricio.periode(dia(24), 'setmana').diesAmbBalanc === 1);
+  m = munta({ ingestes: [sopar], dies: [{ data: dia(24), activitat: 2550, origen: 'app' }] });
+  q = m.ctx.Nutricio.dia(dia(24));
+  cal('però la xifra del rellotge el tanca encara que no hagis dinat', q.net === 2158 && q.falta === '', JSON.stringify(q.net));
+
   const mov = m.ctx.Cremades.moviment;
   /* 6 km són els 8.000 passos: no en queda cap fora de la sortida. */
   cal('els passos d\'una sortida no compten dues vegades',
@@ -1817,7 +1831,8 @@ console.log("\nEl widget: un enllaç que només llegeix el resum");
     llegeix: (f, filtre) => { obert++; return fulls[f].filter(filtre || (() => true)); } };
   const fulls = {
     Ingestes: [
-      { id: '1', data: '2026-12-22', apat: 'dinar', nom: 'Arròs', grams: 200, kcal100: 150, prot100: 10 },
+      { id: '1', data: '2026-12-22', apat: 'dinar', nom: 'Arròs', grams: 100, kcal100: 150, prot100: 10 },
+      { id: '4', data: '2026-12-22', apat: 'sopar', nom: 'Arròs', grams: 100, kcal100: 150, prot100: 10 },
       { id: '2', data: '2026-12-20', apat: 'dinar', nom: 'Pa', grams: 100, kcal100: 250, prot100: 8 },
       { id: '3', data: '2026-12-15', apat: 'dinar', nom: 'Vell', grams: 100, kcal100: 250, prot100: 8 }],
     NutricioDies: [

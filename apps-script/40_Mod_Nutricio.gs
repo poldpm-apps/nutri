@@ -132,7 +132,7 @@ function MODUL_NUTRICIO() {
                        ? 'objectiu ' + d.objectius.proteina + ' g' : '' }];
       coses.push(d.teCremades
         ? { text: d.verdicte.text, menut: 'cremades ' + Math.round(d.cremades) + (d.estimades ? ' (estimades)' : ''), fet: true }
-        : { text: 'Falten les calories cremades', menut: 'sense elles no hi ha balanç',
+        : { text: d.falta ? 'Falta apuntar ' + d.falta : 'Falten les calories cremades', menut: 'sense això no hi ha balanç',
             urgent: true });
       return { titol: 'Nutrició', urgent: !d.teCremades, accio: 'nutricio', coses: coses };
     },
@@ -165,7 +165,8 @@ function MODUL_NUTRICIO() {
         l.push('- Cremades: ' + Math.round(d.cremades) + ' kcal' + (d.estimades ? ' (estimades)' : ''));
         l.push('- Balanç: ' + d.verdicte.text);
       } else {
-        l.push('- Encara no has introduït l\'activitat del rellotge, o sigui que el dia no es pot tancar.');
+        l.push(d.falta ? '- Falta apuntar ' + d.falta + ', o sigui que el dia no es pot tancar.'
+          : '- Encara no has introduït l\'activitat del rellotge, o sigui que el dia no es pot tancar.');
       }
       return l.join('\n');
     },
@@ -335,8 +336,12 @@ var Nutricio = (function () {
     var teActivitat = !!(fd && String(fd.activitat).trim() !== '');
     var cremades = fd ? num_(fd.activitat) : 0;
     var estimades = !!(fd && fd.origen === 'estimat');
-    /* Una estimació sense res de menjar seria un dèficit del dia sencer. */
-    var teCremades = teActivitat && cremades > 0 && !(estimades && !files.length);
+    /* UNA ESTIMACIÓ NO TANCA UN DIA A MITGES. El primer que es va omplir sol
+       només tenia el sopar i deia «Objectiu assolit» amb 2.158 kcal de
+       dèficit: hi faltava el dinar. Si un dia de debò no has dinat, escriure
+       la xifra del rellotge el tanca igualment. */
+    var falta = estimades ? faltaApat_(apats) : null;
+    var teCremades = teActivitat && cremades > 0 && !falta;
 
     var net = cremades - totals.ingerides;   // positiu = dèficit
 
@@ -349,10 +354,21 @@ var Nutricio = (function () {
       cremades: cremades,
       teCremades: teCremades,
       estimades: teCremades && estimades,
+      falta: falta && files.length ? falta : '',
       net: teCremades ? net : null,
       objectius: { deficit: a.objectiuDeficit, proteina: a.objectiuProteina },
-      verdicte: verdicte_(teCremades, net, a.objectiuDeficit)
+      verdicte: falta && files.length
+        ? { estat: 'sense_dades', text: 'Falta apuntar ' + falta + '. Quan hi sigui, el balanç surt sol. ' +
+                                        'Si no n\'hi va haver, posa-hi les calories del rellotge.' }
+        : verdicte_(teCremades, net, a.objectiuDeficit)
     };
+  }
+
+  /** Quin dels dos àpats forts falta: «el dinar», «el sopar»… El berenar no compta. */
+  function faltaApat_(apats) {
+    var f = apats.filter(function (m) { return m.clau !== 'berenar' && !m.items.length; })
+      .map(function (m) { return 'el ' + m.nom.toLowerCase(); });
+    return f.length ? f.join(' i ') : null;
   }
 
   /** El mateix criteri, i el mateix redactat, que FitFat. */
@@ -543,7 +559,8 @@ var Nutricio = (function () {
     var perDia = {};
     ingestes_(function (f) { return dins[String(f.data)]; }).forEach(function (f) {
       var k = String(f.data);
-      if (!perDia[k]) perDia[k] = { ingerides: 0, proteina: 0 };
+      if (!perDia[k]) perDia[k] = { ingerides: 0, proteina: 0, apats: {} };
+      perDia[k].apats[f.apat] = true;
       var g = num_(f.grams);
       perDia[k].ingerides += g * num_(f.kcal100) / 100;
       perDia[k].proteina  += g * num_(f.prot100) / 100;
@@ -551,7 +568,10 @@ var Nutricio = (function () {
 
     var activitats = {};
     Dades.llegeix('NutricioDies', function (f) { return dins[String(f.data)]; }).forEach(function (f) {
-      if (f.origen === 'estimat' && !perDia[String(f.data)]) return;
+      if (f.origen === 'estimat') {        // el mateix que a dia(): a mitges no tanca
+        var ap = (perDia[String(f.data)] || { apats: {} }).apats;
+        if (!ap.dinar || !ap.sopar) return;
+      }
       if (String(f.activitat).trim() !== '') activitats[String(f.data)] = num_(f.activitat);
     });
 

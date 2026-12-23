@@ -373,9 +373,11 @@ function triggerTancamentNutricio() {
 
     var r = Notifica.envia(
       'Nutrició · tancament',
-      'Falten les calories cremades. Portes ' + Math.round(d.totals.ingerides) +
-        ' kcal i ' + Nutricio.r1(d.totals.proteina) + ' g de proteïna: entra el que ' +
-        'has cremat i el dia queda tancat.',
+      (d.falta ? 'Falta apuntar ' + d.falta : 'Falten les calories cremades') +
+        '. Portes ' + Math.round(d.totals.ingerides) + ' kcal i ' +
+        Nutricio.r1(d.totals.proteina) + ' g de proteïna: ' +
+        (d.falta ? 'quan hi sigui, el dia es tanca sol.'
+                 : 'entra el que has cremat i el dia queda tancat.'),
       { etiqueta: 'nutricio-tancament', url: './#nutricio', urgent: true }
     );
 
